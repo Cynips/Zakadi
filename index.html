@@ -1,4 +1,6 @@
-<!--Copyright (c) 2026 Jonathan Leclere. All rights reserved.
+<!DOCTYPE html>
+<!--
+Copyright (c) 2026 Jonathan Leclere. All rights reserved.
 
 This source code and the "Zakadi" application are the exclusive property of Jonathan Leclere.
 Access to and use of this application are permitted strictly for personal and non-commercial purposes.
@@ -8,15 +10,29 @@ Without the prior written consent of the author, it is strictly forbidden to:
 * Modify, alter, or create derivative works from this project.
 * Exploit this application or its source code for commercial, lucrative, or advertising purposes.
 
-For any specific use requests or partnerships, please contact me via: return43@hotmail.fr-->
-<!DOCTYPE html>
+For any specific use requests or partnerships, please contact me via: return43@hotmail.fr
+-->
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- Pas de blocage du zoom : indispensable pour une application d'accessibilité (WCAG 1.4.4) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Zakadi - Communication Intuitive</title>
-    <!-- Chargement sécurisé de la bibliothèque légère de génération de QR Code réels -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <meta name="description" content="Zakadi transcrit la voix en grands caractères, en temps réel, directement dans le navigateur. Conçu pour les personnes sourdes ou malentendantes, les environnements bruyants et la prise de notes.">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#020617" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+    <meta name="application-name" content="Zakadi">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Zakadi">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Zakadi - Communication Intuitive">
+    <meta property="og:description" content="Sous-titrage vocal en temps réel, en grands caractères. Sans installation, sans serveur.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <style>
         /* CSS moderne, natif, ultra-contrasté et réactif au thème système (clair/sombre) */
         :root {
@@ -31,10 +47,14 @@ For any specific use requests or partnerships, please contact me via: return43@h
             /* Textes à fort contraste */
             --text-primary: #ffffff; 
             --text-secondary: #e2e8f0;
-            --text-muted: #64748b;
+            --text-muted: #94a3b8;
             
             /* Couleurs d'action */
             --color-emerald: #10b981;
+            --btn-primary: #047857;      /* texte blanc dessus : contraste 5,5:1 */
+            --btn-recording: #dc2626;    /* texte blanc dessus : contraste 4,8:1 */
+            --alert-text: #fbbf24;
+            --alert-border: rgba(245, 158, 11, 0.3);
             --color-red: #f87171; 
             --color-red-bg: rgba(248, 113, 113, 0.15);
             --color-red-bg-active: rgba(248, 113, 113, 0.3);
@@ -58,11 +78,38 @@ For any specific use requests or partnerships, please contact me via: return43@h
                 
                 /* Couleurs d'action */
                 --color-emerald: #059669;
+                --alert-text: #92400e;
+                --alert-border: rgba(180, 83, 9, 0.45);
                 --color-red: #dc2626; 
                 --color-red-bg: #fee2e2;
                 --color-red-bg-active: #fca5a5;
                 --shadow-color: rgba(0, 0, 0, 0.1);
             }
+        }
+
+        /* La transcription doit rester sélectionnable (copie manuelle d'un passage) */
+        .flow-content, .interim-display {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* Focus clavier visible */
+        button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible,
+        .switch input:focus-visible + .slider {
+            outline: 3px solid var(--color-emerald);
+            outline-offset: 2px;
         }
 
         /* Réinitialisation de base */
@@ -97,6 +144,7 @@ For any specific use requests or partnerships, please contact me via: return43@h
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 8px;
             flex-shrink: 0;
             z-index: 10;
         }
@@ -201,6 +249,25 @@ For any specific use requests or partnerships, please contact me via: return43@h
             font-weight: 700;
             letter-spacing: 0.05em;
             color: var(--text-secondary);
+        }
+
+        .header-tools {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .lang-select {
+            background-color: var(--bg-control);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 4px 6px;
+            font-size: 0.8rem;
+            font-family: inherit;
+            width: 5.4rem;
+            text-overflow: ellipsis;
+            cursor: pointer;
         }
 
         .filter-container {
@@ -373,9 +440,14 @@ For any specific use requests or partnerships, please contact me via: return43@h
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .wave-bar {
-                animation: none;
+            .wave-bar,
+            .mic-pulse-ring.active,
+            .app-logo-icon.active .logo-inner-z,
+            .app-logo-icon.active .logo-wave {
+                animation: none !important;
             }
+            .app-logo-icon.active .logo-wave { opacity: 0.6; }
+            .app-logo-icon.active { transform: none; }
         }
 
         @keyframes bounce {
@@ -430,9 +502,12 @@ For any specific use requests or partnerships, please contact me via: return43@h
             justify-content: space-between;
             align-items: center;
             gap: 8px;
+            min-width: 0;
         }
 
         .zoom-panel {
+            min-width: 0;
+            flex-shrink: 1;
             display: flex;
             align-items: center;
             background-color: var(--bg-control);
@@ -443,6 +518,8 @@ For any specific use requests or partnerships, please contact me via: return43@h
 
         .control-btn {
             width: 44px;
+            min-width: 30px;
+            flex-shrink: 1;
             height: 40px;
             display: flex;
             align-items: center;
@@ -465,18 +542,23 @@ For any specific use requests or partnerships, please contact me via: return43@h
             font-weight: 600;
             font-size: 0.875rem;
             color: var(--text-primary);
-            min-width: 54px;
+            min-width: 46px;
             text-align: center;
+            white-space: nowrap;
         }
 
         .secondary-actions-group {
+            min-width: 0;
+            flex-shrink: 1;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
 
         .action-btn-icon {
             width: 44px;
+            min-width: 34px;
+            flex-shrink: 1;
             height: 40px;
             background-color: var(--bg-control);
             border: 1px solid rgba(255, 255, 255, 0.05);
@@ -510,7 +592,7 @@ For any specific use requests or partnerships, please contact me via: return43@h
             flex: 1; 
             height: 56px;
             border-radius: 16px;
-            background-color: var(--color-emerald);
+            background-color: var(--btn-primary);
             color: white;
             font-weight: 600;
             font-size: 1.125rem;
@@ -529,7 +611,7 @@ For any specific use requests or partnerships, please contact me via: return43@h
         }
 
         .mic-trigger-btn.active {
-            background-color: #ef4444;
+            background-color: var(--btn-recording);
             box-shadow: 0 4px 15px rgba(239, 68, 68, 0.25);
         }
 
@@ -574,9 +656,27 @@ For any specific use requests or partnerships, please contact me via: return43@h
             flex-shrink: 0;
         }
 
+        .clear-trigger-btn.armed {
+            background-color: var(--btn-recording);
+            border-color: transparent;
+            color: #ffffff;
+        }
+
         .clear-trigger-btn:active {
             transform: scale(0.95);
             background-color: var(--color-red-bg-active);
+        }
+
+        /* Très petits écrans : l'en-tête passe sur deux lignes plutôt que de déborder */
+        @media (max-width: 345px) {
+            header {
+                flex-wrap: wrap;
+                row-gap: 8px;
+            }
+            .header-tools {
+                width: 100%;
+                justify-content: space-between;
+            }
         }
 
         /* AJUSTEMENTS SPECIFIQUES MODE PAYSAGE SUR SMARTPHONE */
@@ -592,6 +692,13 @@ For any specific use requests or partnerships, please contact me via: return43@h
             }
             .filter-label {
                 font-size: 0.65rem;
+            }
+            .header-tools {
+                gap: 8px;
+            }
+            .lang-select {
+                font-size: 0.7rem;
+                padding: 2px 4px;
             }
             
             main {
@@ -708,7 +815,9 @@ For any specific use requests or partnerships, please contact me via: return43@h
 
             .mic-trigger-btn {
                 height: 36px;
-                width: 160px; 
+                width: 180px;
+                gap: 8px;
+                white-space: nowrap;
                 padding: 0 12px !important;
                 border-radius: 10px;
                 font-size: 0.85rem;
@@ -755,9 +864,9 @@ For any specific use requests or partnerships, please contact me via: return43@h
         .alert-box {
             padding: 12px;
             background-color: var(--bg-panel);
-            border: 1px solid rgba(245, 158, 11, 0.3);
+            border: 1px solid var(--alert-border);
             border-radius: 12px;
-            color: #fbbf24;
+            color: var(--alert-text);
             font-weight: 500;
             font-size: 0.825rem;
             text-align: center;
@@ -829,7 +938,7 @@ For any specific use requests or partnerships, please contact me via: return43@h
         .modal-close-btn {
             width: 100%;
             padding: 10px;
-            background-color: var(--color-emerald);
+            background-color: var(--btn-primary);
             color: white;
             border: none;
             border-radius: 10px;
@@ -885,6 +994,9 @@ For any specific use requests or partnerships, please contact me via: return43@h
 </head>
 <body>
 
+    <!-- Annonces pour lecteurs d'écran -->
+    <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
     <!-- En-tête -->
     <header>
         <div class="header-logo">
@@ -908,12 +1020,26 @@ For any specific use requests or partnerships, please contact me via: return43@h
             <h1>Zakadi</h1>
         </div>
         
-        <div class="filter-container">
-            <span class="filter-label">Filtre bruit</span>
-            <label class="switch">
-                <input type="checkbox" id="noise-filter-toggle">
-                <span class="slider"></span>
-            </label>
+        <div class="header-tools">
+            <select id="lang-select" class="lang-select" aria-label="Langue parlée">
+                <option value="fr-FR">Français</option>
+                <option value="en-US">English (US)</option>
+                <option value="en-GB">English (UK)</option>
+                <option value="es-ES">Español</option>
+                <option value="de-DE">Deutsch</option>
+                <option value="it-IT">Italiano</option>
+                <option value="pt-BR">Português (BR)</option>
+                <option value="nl-NL">Nederlands</option>
+                <option value="ru-RU">Русский</option>
+                <option value="ar-SA">العربية</option>
+            </select>
+            <div class="filter-container">
+                <span class="filter-label" id="noise-filter-label">Filtre bruit</span>
+                <label class="switch">
+                    <input type="checkbox" id="noise-filter-toggle" role="switch" aria-labelledby="noise-filter-label">
+                    <span class="slider"></span>
+                </label>
+            </div>
         </div>
     </header>
 
@@ -971,7 +1097,7 @@ For any specific use requests or partnerships, please contact me via: return43@h
         <!-- Champ de saisie clavier masquable / alternatif -->
         <div id="keyboard-container" class="keyboard-input-container">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M6 12h.01"/><path d="M18 12h.01"/><path d="M7 16h10"/><path d="M10 12h4"/></svg>
-            <input type="text" id="keyboard-field" class="keyboard-field" placeholder="Tapez votre message ici...">
+            <input type="text" id="keyboard-field" class="keyboard-field" placeholder="Tapez votre message ici..." aria-label="Saisie au clavier" autocomplete="off" enterkeyhint="done">
         </div>
 
         <div class="control-row">
@@ -1013,7 +1139,7 @@ For any specific use requests or partnerships, please contact me via: return43@h
         <!-- Ligne de commande principale -->
         <div class="primary-action-row">
             <!-- Bouton Enregistrer Principal (Prend le max de place) -->
-            <button id="btn-mic" class="mic-trigger-btn" aria-label="Lancer l'écoute vocale">
+            <button id="btn-mic" class="mic-trigger-btn" aria-pressed="false">
                 <div class="mic-icon-wrapper">
                     <div id="mic-icon-placeholder">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
@@ -1032,27 +1158,48 @@ For any specific use requests or partnerships, please contact me via: return43@h
 
     <!-- Modal pour QR Code -->
     <div id="qr-modal" class="modal-overlay">
-        <div class="modal-content">
-            <h3 class="modal-title">Scanner pour partager</h3>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+            <h3 class="modal-title" id="qr-title">Scanner pour partager</h3>
             <div class="qr-canvas-wrapper">
-                <canvas id="qr-canvas" width="200" height="200"></canvas>
+                <canvas id="qr-canvas" width="200" height="200" role="img" aria-label="QR code du lien de l'application"></canvas>
             </div>
-            <input type="text" id="qr-url-input" class="modal-input" placeholder="Lien de l'application">
+            <input type="text" id="qr-url-input" class="modal-input" placeholder="Lien de l'application" aria-label="Lien encodé dans le QR code">
             <button id="modal-close" class="modal-close-btn">Fermer</button>
         </div>
     </div>
 
     <!-- Modal pour Buy me a coffee -->
     <div id="coffee-modal" class="modal-overlay">
-        <div class="modal-content">
-            <h3 class="modal-title">Buy me a coffee</h3>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="coffee-title">
+            <h3 class="modal-title" id="coffee-title">Buy me a coffee</h3>
             <p class="modal-text">Vous appréciez Zakadi et souhaitez soutenir son développement ? Vous pouvez faire un don avec un compte PayPal via le lien suivant.</p>
-            <a href="https://paypal.me/cynips" target="_blank" class="modal-link">Faire un don via PayPal</a>
+            <a href="https://paypal.me/cynips" target="_blank" rel="noopener noreferrer" class="modal-link">Faire un don via PayPal</a>
             <button id="coffee-modal-close" class="modal-cancel-btn">Fermer</button>
         </div>
     </div>
 
     <script>
+        (() => {
+        'use strict';
+
+        // --- Constantes ---
+        // Adresse de secours du QR code quand la page est ouverte hors HTTP(S) (ex. fichier local).
+        // En ligne, l'adresse réelle de la page est utilisée automatiquement.
+        const FALLBACK_APP_URL = "https://cynips.github.io/Zakadi/";
+        const QR_LIB_URL = "https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js";
+        const landscapeMQ = window.matchMedia("(orientation: landscape) and (max-height: 500px)");
+
+        // Stockage local tolérant aux navigateurs qui le bloquent (navigation privée, etc.)
+        const store = {
+            get(key, fallback) {
+                try { const v = localStorage.getItem(key); return v === null ? fallback : v; }
+                catch (e) { return fallback; }
+            },
+            set(key, value) {
+                try { localStorage.setItem(key, value); } catch (e) { /* ignoré */ }
+            }
+        };
+
         // Références DOM
         const appLogoSvg = document.getElementById('app-logo-svg');
         const welcomeSvg = document.getElementById('welcome-svg');
@@ -1071,6 +1218,7 @@ For any specific use requests or partnerships, please contact me via: return43@h
         const interimText = document.getElementById('interim-text');
         const audioWaveContainer = document.getElementById('audio-wave-container');
         const noiseFilterToggle = document.getElementById('noise-filter-toggle');
+        const langSelect = document.getElementById('lang-select');
         const statusIndicator = document.getElementById('status-indicator');
         const btnToggleKeyboard = document.getElementById('btn-toggle-keyboard');
         const keyboardContainer = document.getElementById('keyboard-container');
@@ -1084,95 +1232,124 @@ For any specific use requests or partnerships, please contact me via: return43@h
         const btnCoffee = document.getElementById('btn-coffee');
         const coffeeModal = document.getElementById('coffee-modal');
         const coffeeModalClose = document.getElementById('coffee-modal-close');
+        const srStatus = document.getElementById('sr-status');
 
         // États de l'application
         let isListening = false;
         let isKeyboardVisible = false;
-        
+
         // Structure de données robuste pour la transcription
         let accumulatedTranscript = ""; // Historique consolidé des sessions vocales passées
         let currentSessionFinal = "";    // Texte validé de la session en cours
 
         // Configuration taille de police sauvegardée
-        let currentFontSize = parseInt(localStorage.getItem('zakadi_fontSize')) || 32;
         const minFontSize = 18;
         const maxFontSize = 64;
+        let currentFontSize = parseInt(store.get('zakadi_fontSize', ''), 10) || 32;
+        currentFontSize = Math.min(maxFontSize, Math.max(minFontSize, currentFontSize));
 
-        // Gestion audio (Filtre anti-bruit)
+        // Gestion audio (filtre anti-bruit)
         let audioCtx = null;
         let mediaStream = null;
         let sourceNode = null;
-        let biquadFilter = null;
+        let filterNodes = [];
+        let processedTrack = null; // piste audio filtrée, transmise à la reconnaissance si le navigateur l'accepte
 
         // SVGs intégrés en JS pour éviter les chargements réseau
         const SVG_MIC = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`;
         const SVG_MIC_OFF = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5.79"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.35"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`;
+        const SVG_CHECK = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+        const COPY_ICON = btnCopy.innerHTML;
+        const CLEAR_ICON = btnClear.innerHTML;
 
         // Variables pour le défilement horizontal fluide amorti et découplage tactile
         let targetScrollLeft = 0;
         let isTickerRunning = false;
-        let isUserScrolling = false;
-        let userScrollTimeout = null;
         let lastTime = 0;
         let isScrolledUp = false;
 
+        // Annonce vocale discrète pour les lecteurs d'écran
+        function announce(message) {
+            srStatus.textContent = "";
+            setTimeout(() => { srStatus.textContent = message; }, 50);
+        }
+
         // --- ALGORITHME DE FUSION INTELLIGENTE ET DE-DUPLICATION DES FLUX (OVERLAP MERGE) ---
+        // Compare les mots normalisés (casse, ponctuation, apostrophes) en conservant l'indexation
+        // des mots d'origine : le texte restitué garde sa forme exacte.
+        function normalizeWord(word) {
+            return word.toLowerCase()
+                       .replace(/[’‘´`]/g, "'")
+                       .replace(/[.,\/#!$%\^&\*;:{}=\-_~()?"«»“”…]/g, "");
+        }
+
         function mergeWithOverlap(str1, str2) {
             str1 = (str1 || "").trim();
             str2 = (str2 || "").trim();
             if (!str1) return str2;
             if (!str2) return str1;
 
-            const clean = (s) => s.toLowerCase()
-                                  .replace(/['’]/g, "'") // Standardisation de l'apostrophe française
-                                  .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"«»“]/g, "")
-                                  .replace(/\s+/g, " ")
-                                  .trim();
+            const words1 = str1.split(/\s+/);
+            const words2 = str2.split(/\s+/);
+            const norm1 = words1.map(normalizeWord);
+            const norm2 = words2.map(normalizeWord);
 
-            const words1 = clean(str1).split(" ");
-            const words2 = clean(str2).split(" ");
-
-            let maxOverlapWords = 0;
-            const minLen = Math.min(words1.length, words2.length);
-
-            for (let i = minLen; i >= 1; i--) {
-                const sub1 = words1.slice(-i).join(" ");
-                const sub2 = words2.slice(0, i).join(" ");
-
-                if (sub1 === sub2) {
-                    maxOverlapWords = i;
-                    break;
+            const maxOverlap = Math.min(norm1.length, norm2.length);
+            for (let i = maxOverlap; i >= 1; i--) {
+                let matches = true;
+                for (let k = 0; k < i; k++) {
+                    if (norm1[norm1.length - i + k] !== norm2[k]) { matches = false; break; }
+                }
+                if (matches) {
+                    const rest = words2.slice(i).join(" ");
+                    return rest ? (str1 + " " + rest) : str1;
                 }
             }
-
-            if (maxOverlapWords > 0) {
-                const origWords2 = str2.split(/\s+/);
-                const nonOverlapPart = origWords2.slice(maxOverlapWords).join(" ");
-                return (str1 + (nonOverlapPart ? " " + nonOverlapPart : "")).trim();
-            }
-
             return (str1 + " " + str2).trim();
+        }
+
+        // --- AFFICHAGE DE LA TRANSCRIPTION (textContent : jamais d'HTML injecté) ---
+        const transcriptP = document.createElement('p');
+        transcriptP.setAttribute('dir', 'auto'); // gère aussi les langues écrites de droite à gauche
+
+        function renderTranscript(text) {
+            if (!text) {
+                transcriptFlow.replaceChildren();
+                return;
+            }
+            transcriptP.textContent = text;
+            if (transcriptFlow.firstChild !== transcriptP) {
+                transcriptFlow.replaceChildren(transcriptP);
+            }
+        }
+
+        function setHasContent(hasContent) {
+            welcomeMessage.style.display = hasContent ? 'none' : 'flex';
+            scrollPusher.style.display = hasContent ? 'none' : 'block';
+        }
+
+        function removeSystemAlert() {
+            const existingAlert = document.getElementById('system-alert');
+            if (existingAlert) existingAlert.remove();
         }
 
         // --- ALGORITHME DE DEFILEMENT AMORTI ET CONTROLE DU SCROLL ---
         function updateTickerScroll(timestamp) {
-            const isLandscape = window.matchMedia("(orientation: landscape) and (max-height: 500px)").matches;
-            
-            if (!isLandscape || isScrolledUp) {
+            if (!landscapeMQ.matches || isScrolledUp) {
                 isTickerRunning = false;
                 lastTime = 0;
                 return;
             }
 
             if (!lastTime) lastTime = timestamp;
-            const delta = (timestamp - lastTime) / 1000; 
+            const delta = (timestamp - lastTime) / 1000;
             lastTime = timestamp;
 
             const current = textContainer.scrollLeft;
             const diff = targetScrollLeft - current;
 
             if (Math.abs(diff) > 0.5) {
-                const speed = 7.5; 
+                const speed = 7.5;
                 textContainer.scrollLeft = current + diff * (1 - Math.exp(-speed * delta));
                 requestAnimationFrame(updateTickerScroll);
             } else {
@@ -1183,10 +1360,9 @@ For any specific use requests or partnerships, please contact me via: return43@h
         }
 
         function triggerSmoothScroll(force = false) {
-            if (isScrolledUp && !force) return; 
-            
-            const isLandscape = window.matchMedia("(orientation: landscape) and (max-height: 500px)").matches;
-            if (isLandscape) {
+            if (isScrolledUp && !force) return;
+
+            if (landscapeMQ.matches) {
                 targetScrollLeft = textContainer.scrollWidth - textContainer.clientWidth;
                 if (!isTickerRunning) {
                     isTickerRunning = true;
@@ -1194,16 +1370,16 @@ For any specific use requests or partnerships, please contact me via: return43@h
                     requestAnimationFrame(updateTickerScroll);
                 }
             } else {
+                const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
                 textContainer.scrollTo({
                     top: textContainer.scrollHeight,
-                    behavior: 'smooth'
+                    behavior: reduceMotion ? 'auto' : 'smooth'
                 });
             }
         }
 
         textContainer.addEventListener('scroll', () => {
-            const isLandscape = window.matchMedia("(orientation: landscape) and (max-height: 500px)").matches;
-            if (isLandscape) {
+            if (landscapeMQ.matches) {
                 const maxScrollLeft = textContainer.scrollWidth - textContainer.clientWidth;
                 isScrolledUp = textContainer.scrollLeft < maxScrollLeft - 30;
             } else {
@@ -1215,9 +1391,9 @@ For any specific use requests or partnerships, please contact me via: return43@h
         // --- GESTION DE LA POLICE ---
         function updateFontSizeUI() {
             transcriptFlow.style.fontSize = `${currentFontSize}px`;
-            interimText.style.fontSize = `${currentFontSize}px`; 
+            interimText.style.fontSize = `${currentFontSize}px`;
             fontSizeIndicator.textContent = `${currentFontSize} px`;
-            localStorage.setItem('zakadi_fontSize', currentFontSize);
+            store.set('zakadi_fontSize', currentFontSize);
             triggerSmoothScroll();
         }
 
@@ -1236,118 +1412,196 @@ For any specific use requests or partnerships, please contact me via: return43@h
         });
 
         // --- COPIER LE TEXTE DANS LE PRESSE-PAPIERS ---
-        function copyToClipboard() {
+        let copyResetTimer = null;
+
+        function legacyCopy(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.setAttribute('readonly', '');
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            document.body.removeChild(textarea);
+            return ok;
+        }
+
+        async function copyToClipboard() {
             const textToCopy = mergeWithOverlap(accumulatedTranscript, currentSessionFinal).trim();
             if (!textToCopy) return;
 
-            const textarea = document.createElement('textarea');
-            textarea.value = textToCopy;
-            textarea.style.position = 'fixed'; 
-            document.body.appendChild(textarea);
-            textarea.select();
-            
-            try {
-                document.execCommand('copy');
-                const originalContent = btnCopy.innerHTML;
-                btnCopy.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-                btnCopy.style.borderColor = "#10b981";
-                
-                setTimeout(() => {
-                    btnCopy.innerHTML = originalContent;
-                    btnCopy.style.borderColor = "";
-                }, 1800);
-            } catch (err) {
-                console.error("Échec de la copie :", err);
+            let copied = false;
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(textToCopy);
+                    copied = true;
+                } catch (e) { copied = false; }
             }
-            
-            document.body.removeChild(textarea);
+            if (!copied) copied = legacyCopy(textToCopy);
+
+            if (!copied) {
+                showSystemMessage("Copie impossible sur ce navigateur. Sélectionnez le texte à la main.");
+                return;
+            }
+
+            btnCopy.innerHTML = SVG_CHECK;
+            btnCopy.style.borderColor = "var(--color-emerald)";
+            btnCopy.style.color = "var(--color-emerald)";
+            announce("Transcription copiée");
+            clearTimeout(copyResetTimer);
+            copyResetTimer = setTimeout(() => {
+                btnCopy.innerHTML = COPY_ICON;
+                btnCopy.style.borderColor = "";
+                btnCopy.style.color = "";
+            }, 1800);
         }
 
         btnCopy.addEventListener('click', copyToClipboard);
 
-        // --- EFFACER LE TEXTE ---
+        // --- EFFACER LE TEXTE (confirmation en deux appuis pour éviter la perte accidentelle) ---
+        let clearArmed = false;
+        let clearArmTimer = null;
+
+        function disarmClear() {
+            clearArmed = false;
+            clearTimeout(clearArmTimer);
+            btnClear.classList.remove('armed');
+            btnClear.innerHTML = CLEAR_ICON;
+            btnClear.setAttribute('aria-label', 'Effacer tout le texte');
+        }
+
         function clearText() {
             accumulatedTranscript = "";
             currentSessionFinal = "";
-            transcriptFlow.innerHTML = "";
+            renderTranscript("");
             interimText.textContent = "";
             interimText.style.display = "none";
             keyboardField.value = "";
-            welcomeMessage.style.display = 'flex';
-            scrollPusher.style.display = 'block';
+            setHasContent(false);
             targetScrollLeft = 0;
             isScrolledUp = false;
-            
-            const existingAlert = document.getElementById('system-alert');
-            if (existingAlert) {
-                existingAlert.remove();
-            }
+            removeSystemAlert();
             triggerSmoothScroll(true);
+            announce("Texte effacé");
         }
 
         btnClear.addEventListener('click', () => {
-            clearText();
+            const hasText = (accumulatedTranscript + currentSessionFinal).trim().length > 0;
+            if (hasText && !clearArmed) {
+                clearArmed = true;
+                btnClear.classList.add('armed');
+                btnClear.innerHTML = SVG_CHECK;
+                btnClear.setAttribute('aria-label', 'Confirmer l\'effacement du texte');
+                announce("Appuyez à nouveau pour confirmer l'effacement");
+                clearArmTimer = setTimeout(disarmClear, 3000);
+            } else {
+                disarmClear();
+                clearText();
+            }
         });
 
         // --- SAISIE CLAVIER ALTERNATIVE ---
+        function setKeyboardVisible(visible) {
+            isKeyboardVisible = visible;
+            keyboardContainer.classList.toggle('visible', visible);
+            btnToggleKeyboard.classList.toggle('active', visible);
+            btnToggleKeyboard.setAttribute('aria-pressed', String(visible));
+        }
+
         btnToggleKeyboard.addEventListener('click', () => {
-            isKeyboardVisible = !isKeyboardVisible;
-            if (isKeyboardVisible) {
+            if (!isKeyboardVisible) {
                 if (isListening) stopRecognition();
-                keyboardContainer.classList.add('visible');
-                btnToggleKeyboard.classList.add('active');
+                setKeyboardVisible(true);
                 keyboardField.focus();
             } else {
-                keyboardContainer.classList.remove('visible');
-                btnToggleKeyboard.classList.remove('active');
+                setKeyboardVisible(false);
             }
             triggerSmoothScroll(true);
         });
 
         keyboardField.addEventListener('input', (e) => {
-            const typedText = e.target.value;
-            accumulatedTranscript = typedText;
+            accumulatedTranscript = e.target.value;
             currentSessionFinal = "";
-            
-            if (accumulatedTranscript.trim() !== "") {
-                welcomeMessage.style.display = 'none';
-                scrollPusher.style.display = 'none';
-                transcriptFlow.innerHTML = `<p>${accumulatedTranscript}</p>`;
-            } else {
-                welcomeMessage.style.display = 'flex';
-                scrollPusher.style.display = 'block';
-                transcriptFlow.innerHTML = "";
-            }
+
+            const hasText = accumulatedTranscript.trim() !== "";
+            renderTranscript(hasText ? accumulatedTranscript : "");
+            setHasContent(hasText);
             triggerSmoothScroll(true);
         });
 
-        // --- RECONNAISSANCE VOCALE DEBOGUEE ET STABILISEE ---
+        // --- RECONNAISSANCE VOCALE ---
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         let recognition = null;
+        let lastStartTime = 0;
+        let restartTimer = null;
+
+        function startRecognition() {
+            if (!recognition) return;
+            lastStartTime = Date.now();
+            try {
+                // Les navigateurs récents acceptent une piste audio personnalisée (filtre anti-bruit) ;
+                // les autres ignorent simplement l'argument.
+                if (processedTrack) recognition.start(processedTrack);
+                else recognition.start();
+            } catch (e) {
+                if (processedTrack) {
+                    processedTrack = null;
+                    try { recognition.start(); } catch (e2) { console.warn("Échec de démarrage de l'écoute :", e2); }
+                } else {
+                    console.warn("Échec de démarrage de l'écoute :", e);
+                }
+            }
+        }
+
+        // Redémarre proprement la reconnaissance (changement de langue ou de filtre en cours d'écoute)
+        function restartRecognitionIfListening() {
+            if (!isListening || !recognition) return;
+            try { recognition.stop(); } catch (e) { /* onend relancera */ }
+        }
 
         if (SpeechRecognition) {
             recognition = new SpeechRecognition();
             recognition.continuous = true;
             recognition.interimResults = true;
-            recognition.lang = 'fr-FR';
+            recognition.lang = langSelect.value;
 
             recognition.onstart = () => {
-                isListening = true;
-                const existingAlert = document.getElementById('system-alert');
-                if (existingAlert) {
-                    existingAlert.remove();
+                // Arrêt demandé avant que la session ne démarre vraiment : on la referme aussitôt
+                // (sinon onend la relancerait et l'écoute repartirait toute seule).
+                if (!isListening) {
+                    try { recognition.stop(); } catch (e) { /* déjà arrêtée */ }
+                    return;
                 }
+                removeSystemAlert();
                 setMicActiveState(true);
             };
 
             recognition.onerror = (event) => {
                 console.error("Erreur de reconnaissance vocale:", event.error);
-                if (event.error === 'not-allowed') {
-                    showSystemMessage("Erreur d'accès au micro. Veuillez l'autoriser dans vos paramètres.");
+                let message = null;
+                switch (event.error) {
+                    case 'not-allowed':
+                    case 'service-not-allowed':
+                        message = "Erreur d'accès au micro. Veuillez l'autoriser dans vos paramètres.";
+                        break;
+                    case 'audio-capture':
+                        message = "Aucun micro détecté. Vérifiez qu'un micro est branché et disponible.";
+                        break;
+                    case 'network':
+                        message = "Reconnaissance réseau indisponible. Mode clavier opérationnel.";
+                        break;
+                    case 'language-not-supported':
+                        message = "Cette langue n'est pas prise en charge par ce navigateur.";
+                        break;
+                    default:
+                        // 'no-speech', 'aborted'… : sans gravité, la session est relancée par onend
+                        break;
+                }
+                if (message) {
                     stopRecognition();
-                } else if (event.error === 'network') {
-                    stopRecognition();
-                    showSystemMessage("Reconnaissance réseau indisponible. Mode clavier opérationnel.");
+                    showSystemMessage(message);
                 }
             };
 
@@ -1358,11 +1612,13 @@ For any specific use requests or partnerships, please contact me via: return43@h
                 }
 
                 if (isListening) {
-                    try {
-                        recognition.start();
-                    } catch (e) {
-                        console.error("Échec de relance de session:", e);
-                    }
+                    // Si la session s'est terminée presque aussitôt, on patiente avant de relancer
+                    // pour ne jamais tourner en boucle serrée.
+                    const delay = (Date.now() - lastStartTime) < 1000 ? 1000 : 0;
+                    clearTimeout(restartTimer);
+                    restartTimer = setTimeout(() => {
+                        if (isListening) startRecognition();
+                    }, delay);
                 } else {
                     setMicActiveState(false);
                 }
@@ -1371,9 +1627,9 @@ For any specific use requests or partnerships, please contact me via: return43@h
             recognition.onresult = (event) => {
                 let interimTranscript = "";
                 let sessionFinal = "";
-                
+
                 for (let i = 0; i < event.results.length; ++i) {
-                    let transcript = event.results[i][0].transcript;
+                    const transcript = event.results[i][0].transcript;
                     if (event.results[i].isFinal) {
                         sessionFinal = mergeWithOverlap(sessionFinal, transcript);
                     } else {
@@ -1384,17 +1640,10 @@ For any specific use requests or partnerships, please contact me via: return43@h
                 currentSessionFinal = sessionFinal;
                 const fullText = mergeWithOverlap(accumulatedTranscript, currentSessionFinal);
 
-                if (fullText || interimTranscript) {
-                    welcomeMessage.style.display = 'none';
-                    scrollPusher.style.display = 'none';
-                } else {
-                    welcomeMessage.style.display = 'flex';
-                    scrollPusher.style.display = 'block';
-                }
-
-                transcriptFlow.innerHTML = `<p>${fullText}</p>`;
+                setHasContent(Boolean(fullText || interimTranscript));
+                renderTranscript(fullText);
                 keyboardField.value = fullText;
-                
+
                 if (interimTranscript) {
                     const cleanInterim = mergeWithOverlap(fullText, interimTranscript).substring(fullText.length).trim();
                     if (cleanInterim) {
@@ -1416,11 +1665,12 @@ For any specific use requests or partnerships, please contact me via: return43@h
             btnMic.style.color = 'var(--text-muted)';
             btnMic.style.cursor = 'not-allowed';
             micText.textContent = "Non pris en charge";
-            showSystemMessage("Reconnaissance vocale non prise en charge par ce navigateur.");
+            showSystemMessage("Reconnaissance vocale non prise en charge par ce navigateur. Utilisez Chrome ou Edge, ou le mode clavier.");
         }
 
         function stopRecognition() {
             isListening = false;
+            clearTimeout(restartTimer);
             if (recognition) {
                 try {
                     recognition.stop();
@@ -1429,31 +1679,56 @@ For any specific use requests or partnerships, please contact me via: return43@h
                 }
             }
             setMicActiveState(false);
-            setupAudioFiltering(false);
+            teardownAudio();
+            releaseWakeLock();
         }
 
-        // --- FILTRAGE DE BRUIT ---
-        async function setupAudioFiltering(enable) {
-            if (!enable) {
-                if (sourceNode) {
-                    sourceNode.disconnect();
-                    sourceNode = null;
-                }
-                if (biquadFilter) {
-                    biquadFilter.disconnect();
-                    biquadFilter = null;
-                }
-                if (audioCtx) {
-                    audioCtx.close().catch(() => {});
-                    audioCtx = null;
-                }
-                if (mediaStream) {
-                    mediaStream.getTracks().forEach(track => track.stop());
-                    mediaStream = null;
-                }
-                return;
-            }
+        // --- VEILLE ÉCRAN : l'écran reste allumé pendant l'écoute ---
+        let wakeLock = null;
 
+        async function acquireWakeLock() {
+            if (!('wakeLock' in navigator) || wakeLock) return;
+            try {
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => { wakeLock = null; });
+            } catch (e) {
+                wakeLock = null; // refusé (économie d'énergie…) : sans conséquence
+            }
+        }
+
+        function releaseWakeLock() {
+            if (wakeLock) {
+                wakeLock.release().catch(() => {});
+                wakeLock = null;
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && isListening) acquireWakeLock();
+        });
+
+        // --- FILTRAGE DE BRUIT ---
+        // Chaîne audio : micro (suppression de bruit/écho natives) -> passe-haut (coupe les
+        // grondements) -> passe-bas (coupe les sifflements) -> compresseur -> piste filtrée.
+        // Cette piste est transmise à la reconnaissance lorsque le navigateur l'accepte
+        // (Chrome/Edge récents) ; sinon le filtre est sans effet sur la reconnaissance.
+        function teardownAudio() {
+            processedTrack = null;
+            if (sourceNode) { try { sourceNode.disconnect(); } catch (e) {} sourceNode = null; }
+            filterNodes.forEach((node) => { try { node.disconnect(); } catch (e) {} });
+            filterNodes = [];
+            if (audioCtx) {
+                audioCtx.close().catch(() => {});
+                audioCtx = null;
+            }
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+        }
+
+        async function prepareAudioFilter() {
+            teardownAudio();
             try {
                 mediaStream = await navigator.mediaDevices.getUserMedia({
                     audio: {
@@ -1463,164 +1738,227 @@ For any specific use requests or partnerships, please contact me via: return43@h
                     }
                 });
 
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                sourceNode = audioCtx.createMediaStreamSource(mediaStream);
-                
-                biquadFilter = audioCtx.createBiquadFilter();
-                biquadFilter.type = 'bandpass';
-                biquadFilter.frequency.setValueAtTime(1000, audioCtx.currentTime);
-                biquadFilter.Q.setValueAtTime(0.8, audioCtx.currentTime);
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+                if (audioCtx.state === 'suspended') await audioCtx.resume();
 
-                sourceNode.connect(biquadFilter);
-                
+                sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+
+                const highpass = audioCtx.createBiquadFilter();
+                highpass.type = 'highpass';
+                highpass.frequency.value = 120;
+                highpass.Q.value = 0.707;
+
+                const lowpass = audioCtx.createBiquadFilter();
+                lowpass.type = 'lowpass';
+                lowpass.frequency.value = 7000;
+                lowpass.Q.value = 0.707;
+
+                const compressor = audioCtx.createDynamicsCompressor();
+                compressor.threshold.value = -30;
+                compressor.knee.value = 20;
+                compressor.ratio.value = 4;
+                compressor.attack.value = 0.005;
+                compressor.release.value = 0.25;
+
+                const destination = audioCtx.createMediaStreamDestination();
+
+                sourceNode.connect(highpass);
+                highpass.connect(lowpass);
+                lowpass.connect(compressor);
+                compressor.connect(destination);
+                filterNodes = [highpass, lowpass, compressor, destination];
+
+                processedTrack = destination.stream.getAudioTracks()[0] || null;
             } catch (err) {
                 console.warn("Filtre audio désactivé :", err);
+                teardownAudio();
             }
         }
 
         // --- ÉTATS VISUELS DES CONTRÔLES ---
         function setMicActiveState(active) {
-            if (active) {
-                btnMic.classList.add('active');
-                micText.textContent = "Arrêter l'écoute";
-                micIconPlaceholder.innerHTML = SVG_MIC_OFF;
-                micPulse.classList.add('active');
-                audioWaveContainer.classList.add('visible');
-                statusIndicator.classList.add('active');
-                appLogoSvg.classList.add('active');
-                welcomeSvg.classList.add('active');
-            } else {
-                btnMic.classList.remove('active');
-                micText.textContent = "Démarrer l'écoute";
-                micIconPlaceholder.innerHTML = SVG_MIC;
-                micPulse.classList.remove('active');
-                audioWaveContainer.classList.remove('visible');
-                statusIndicator.classList.remove('active');
-                appLogoSvg.classList.remove('active');
-                welcomeSvg.classList.remove('active');
-            }
+            btnMic.classList.toggle('active', active);
+            btnMic.setAttribute('aria-pressed', String(active));
+            micText.textContent = active ? "Arrêter l'écoute" : "Démarrer l'écoute";
+            micIconPlaceholder.innerHTML = active ? SVG_MIC_OFF : SVG_MIC;
+            micPulse.classList.toggle('active', active);
+            audioWaveContainer.classList.toggle('visible', active);
+            statusIndicator.classList.toggle('active', active);
+            appLogoSvg.classList.toggle('active', active);
+            welcomeSvg.classList.toggle('active', active);
         }
 
         // --- NOTIFICATION D'INFORMATION ---
         function showSystemMessage(message) {
-            welcomeMessage.style.display = 'none';
-            scrollPusher.style.display = 'none';
-            
-            const existingAlert = document.getElementById('system-alert');
-            if (existingAlert) {
-                existingAlert.remove();
-            }
+            setHasContent(true);
+            removeSystemAlert();
 
             const alertBox = document.createElement('div');
             alertBox.id = 'system-alert';
             alertBox.className = "alert-box";
+            alertBox.setAttribute('role', 'alert');
             alertBox.textContent = message;
             transcriptFlow.appendChild(alertBox);
             triggerSmoothScroll();
         }
 
-        // --- GÉNÉRATEUR DE QR CODE ROBUSTE & RÉEL (VIA QRious) ---
-        function generateQRCodeOffline(text, canvas) {
+        // --- MODALES (Échap pour fermer, focus restitué) ---
+        let lastFocusedBeforeModal = null;
+
+        function openModal(modal, focusTarget) {
+            lastFocusedBeforeModal = document.activeElement;
+            modal.classList.add('visible');
+            if (focusTarget) focusTarget.focus();
+        }
+
+        function closeModal(modal) {
+            modal.classList.remove('visible');
+            if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+                lastFocusedBeforeModal.focus();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (qrModal.classList.contains('visible')) closeModal(qrModal);
+            else if (coffeeModal.classList.contains('visible')) closeModal(coffeeModal);
+        });
+
+        // --- QR CODE (bibliothèque QRious, chargée uniquement à l'ouverture de la fenêtre) ---
+        let qrLibPromise = null;
+
+        function loadQrLib() {
+            if (typeof QRious !== 'undefined') return Promise.resolve(true);
+            if (!qrLibPromise) {
+                qrLibPromise = new Promise((resolve) => {
+                    const script = document.createElement('script');
+                    script.src = QR_LIB_URL;
+                    script.crossOrigin = 'anonymous';
+                    script.referrerPolicy = 'no-referrer';
+                    script.onload = () => resolve(typeof QRious !== 'undefined');
+                    script.onerror = () => { qrLibPromise = null; resolve(false); };
+                    document.head.appendChild(script);
+                });
+            }
+            return qrLibPromise;
+        }
+
+        function drawQrError(canvas) {
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'black';
+            ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText("Impossible de charger", canvas.width / 2, 80);
+            ctx.fillText("le module QR code.", canvas.width / 2, 110);
+            ctx.fillText("Vérifiez votre connexion.", canvas.width / 2, 140);
+        }
+
+        async function generateQRCode(text, canvas) {
             try {
-                if (typeof QRious !== 'undefined') {
-                    new QRious({
-                        element: canvas,
-                        value: text,
-                        size: 200,
-                        level: 'H', // Taux de correction maximal (idéal pour un scan rapide)
-                        background: 'white',
-                        foreground: 'black'
-                    });
-                } else {
-                    // Message de secours si le chargement réseau de la librairie échoue
-                    const ctx = canvas.getContext('2d');
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    ctx.fillStyle = 'black';
-                    ctx.font = '14px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText("Impossible de charger", canvas.width / 2, 80);
-                    ctx.fillText("le module QR code.", canvas.width / 2, 110);
-                    ctx.fillText("Vérifiez votre connexion.", canvas.width / 2, 140);
+                if (!text.trim()) {
+                    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+                    return;
                 }
+                const ready = await loadQrLib();
+                if (!ready) {
+                    drawQrError(canvas);
+                    return;
+                }
+                new QRious({
+                    element: canvas,
+                    value: text,
+                    size: 200,
+                    level: 'H', // Taux de correction maximal (idéal pour un scan rapide)
+                    background: 'white',
+                    foreground: 'black'
+                });
             } catch (err) {
                 console.error("Erreur lors de la génération du QR Code :", err);
             }
         }
 
-        // --- DÉCLENCHEURS & MODAL QR ---
+        // Adresse réelle de la page (fonctionne tel quel sur GitHub Pages ou un sous-domaine personnalisé)
+        function getAppUrl() {
+            if (location.protocol === 'http:' || location.protocol === 'https:') {
+                const url = new URL(location.href);
+                url.search = '';
+                url.hash = '';
+                url.pathname = url.pathname.replace(/index\.html$/, '');
+                return url.toString();
+            }
+            return FALLBACK_APP_URL;
+        }
+
         btnQr.addEventListener('click', () => {
-            const appUrl = "https://cynips.github.io/Zakadi/";
+            const appUrl = getAppUrl();
             qrUrlInput.value = appUrl;
-            generateQRCodeOffline(appUrl, qrCanvas);
-            qrModal.classList.add('visible');
+            generateQRCode(appUrl, qrCanvas);
+            openModal(qrModal, modalClose);
         });
 
         qrUrlInput.addEventListener('input', (e) => {
-            generateQRCodeOffline(e.target.value, qrCanvas);
+            generateQRCode(e.target.value, qrCanvas);
         });
 
-        modalClose.addEventListener('click', () => {
-            qrModal.classList.remove('visible');
-        });
-
+        modalClose.addEventListener('click', () => closeModal(qrModal));
         qrModal.addEventListener('click', (e) => {
-            if (e.target === qrModal) {
-                qrModal.classList.remove('visible');
-            }
+            if (e.target === qrModal) closeModal(qrModal);
         });
 
-        // --- DÉCLENCHEURS & MODAL DON (COFFEE) ---
-        btnCoffee.addEventListener('click', () => {
-            coffeeModal.classList.add('visible');
-        });
-
-        coffeeModalClose.addEventListener('click', () => {
-            coffeeModal.classList.remove('visible');
-        });
-
+        // --- DON (COFFEE) ---
+        btnCoffee.addEventListener('click', () => openModal(coffeeModal, coffeeModalClose));
+        coffeeModalClose.addEventListener('click', () => closeModal(coffeeModal));
         coffeeModal.addEventListener('click', (e) => {
-            if (e.target === coffeeModal) {
-                coffeeModal.classList.remove('visible');
-            }
+            if (e.target === coffeeModal) closeModal(coffeeModal);
         });
 
         // --- INTERACTION ENREGISTREMENT ---
         btnMic.addEventListener('click', async () => {
             if (isListening) {
                 stopRecognition();
-            } else {
-                if (isKeyboardVisible) {
-                    isKeyboardVisible = false;
-                    keyboardContainer.classList.remove('visible');
-                    btnToggleKeyboard.classList.remove('active');
-                }
+                announce("Écoute arrêtée");
+                return;
+            }
 
-                isListening = true;
-                
-                const existingAlert = document.getElementById('system-alert');
-                if (existingAlert) {
-                    existingAlert.remove();
-                }
+            if (isKeyboardVisible) setKeyboardVisible(false);
 
-                if (recognition) {
-                    try {
-                        recognition.start();
-                    } catch (e) {
-                        console.warn("Recommencement de l'écoute...");
-                    }
-                }
-                if (noiseFilterToggle.checked) {
-                    await setupAudioFiltering(true);
-                }
+            isListening = true;
+            removeSystemAlert();
+
+            if (noiseFilterToggle.checked) {
+                await prepareAudioFilter();
+                if (!isListening) return; // arrêté pendant l'attente de l'autorisation micro
+            }
+
+            acquireWakeLock();
+            startRecognition();
+            announce("Écoute démarrée");
+        });
+
+        // --- RÉGLAGES MÉMORISÉS : filtre de bruit et langue ---
+        noiseFilterToggle.checked = store.get('zakadi_noiseFilter', '0') === '1';
+
+        noiseFilterToggle.addEventListener('change', async () => {
+            store.set('zakadi_noiseFilter', noiseFilterToggle.checked ? '1' : '0');
+            if (isListening) {
+                if (noiseFilterToggle.checked) await prepareAudioFilter();
+                else teardownAudio();
+                restartRecognitionIfListening(); // la nouvelle session utilise (ou non) la piste filtrée
             }
         });
 
-        noiseFilterToggle.addEventListener('change', async () => {
-            if (isListening && noiseFilterToggle.checked) {
-                await setupAudioFiltering(true);
-            } else {
-                await setupAudioFiltering(false);
-            }
+        const savedLang = store.get('zakadi_lang', 'fr-FR');
+        if ([...langSelect.options].some(o => o.value === savedLang)) {
+            langSelect.value = savedLang;
+        }
+        if (recognition) recognition.lang = langSelect.value;
+
+        langSelect.addEventListener('change', () => {
+            store.set('zakadi_lang', langSelect.value);
+            if (recognition) recognition.lang = langSelect.value;
+            restartRecognitionIfListening();
         });
 
         // Réinitialisation de l'alignement sur défilement en cas de rotation ou de redimensionnement
@@ -1635,8 +1973,18 @@ For any specific use requests or partnerships, please contact me via: return43@h
             }, 200);
         });
 
+        // --- INSTALLATION & HORS-LIGNE (PWA) : uniquement en contexte sécurisé (HTTPS ou localhost) ---
+        if ('serviceWorker' in navigator && window.isSecureContext) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch((err) => {
+                    console.warn("Service worker non enregistré :", err);
+                });
+            });
+        }
+
         // Appliquer la taille de police initiale au démarrage
         updateFontSizeUI();
+    })();
     </script>
 </body>
 </html>

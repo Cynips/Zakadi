@@ -1,61 +1,65 @@
-🦻 Zakadi - Intuitive Communication
+# 🦻 Zakadi - Intuitive Communication
 
-Zakadi is an ultra-lightweight, single-page, installation-free web application designed to facilitate communication through real-time voice transcription.
-Built primarily for accessibility (hearing-impaired individuals, noisy environments, language barriers), Zakadi transforms voice into text displayed in large, high-contrast characters.
+Zakadi is a lightweight, single-page web application that turns speech into text in real time, displayed in large, high-contrast characters. There is no backend and nothing to install.
 
-✨ Key Features
+It is built primarily for accessibility (deaf and hard-of-hearing people, noisy environments, language barriers).
 
-🎙️ Real-time Transcription: Continuously listens and displays text as you speak, with a clear distinction between validated text and text currently being recognized.
-🧠 Anti-Duplication Algorithm (Overlap Merge): Integrates smart mathematical logic to counter frequent word duplication bugs (especially on Chrome Android) during long dictations.
-🎧 Active Noise Filter: Uses the Web Audio API to apply a hardware bandpass filter, helping to isolate the human voice in noisy environments.
-🌗 Accessibility and High Contrast: Adaptive interface (Light/Dark Theme) based on system preferences, designed without frills for optimal readability.
-🔍 Typography Adjustment: Dynamic text size control (zoom in/out) to adapt to each user's eyesight.
-📱 Responsive Design: Mobile-optimized interface with a unique behavior in landscape mode (displays text as a smooth horizontal prompter/ticker).
-⌨️ Hybrid Input: Built-in alternative keyboard input panel to take over from voice if needed.
-🔗 Instant Offline Sharing: Native QR Code generator (no external API calls) to easily share the app with an interlocutor.
-📋 Quick Export: Copy the entire transcription to the clipboard with a single click.
+## ✨ Features
 
-🎯 Use Cases
+- 🎙️ **Real-time transcription** with a clear distinction between validated text and text still being recognized.
+- 🌍 **Language selector** (French, English US/UK, Spanish, German, Italian, Portuguese, Dutch, Russian, Arabic). The choice is remembered. The interface itself is in French.
+- 🧠 **Anti-duplication algorithm (overlap merge)** that removes repeated words caused by recognition restarts and by the duplication bug seen on Chrome Android during long dictations.
+- 🔁 **Robust session handling**: recognition restarts automatically when the browser ends a session, without looping when something is really wrong (no microphone, permission denied, no network…) – a clear message is shown instead.
+- 🎧 **Noise filter (best effort)**: enables the browser's noise suppression / echo cancellation and a voice-band filter (high-pass 120 Hz, low-pass 7 kHz, light compression). The filtered audio is handed to speech recognition on browsers that accept a custom audio track (recent Chrome / Edge). On other browsers, the toggle has no effect on recognition.
+- 🌗 **High contrast, light/dark themes** following the system preference; text sizes from 18 to 64 px; the page can be zoomed freely.
+- 📱 **Responsive design**, with a horizontal ticker mode in landscape on phones.
+- 🔆 **Screen stays on** while listening (Screen Wake Lock API, where supported).
+- ⌨️ **Keyboard input** as an alternative to voice.
+- 📋 **One-tap copy** of the whole transcription. **Clear** needs a second tap to confirm, to avoid losing a conversation by accident.
+- 🔗 **QR code sharing** of the app's actual address (works unchanged on GitHub Pages or on a custom domain).
+- 📲 **Installable and offline-ready (PWA)**: add it to the home screen; the interface opens without a network connection.
 
-Accessibility (Deaf and Hard of Hearing): Use Zakadi as a pocket subtitler during face-to-face conversations. Hold out your phone for your interlocutor to speak, and read their words in large print.
-Noisy Environments: In a bar, a factory, or on the street, activate the "Noise Filter" to better capture conversations and make yourself understood.
-Presentations & Conferences: Project the app onto a screen (or use landscape mode) to provide live subtitles to your audience.
-Note-taking & Dictation: Dictate your ideas on the fly and copy the finalized text to paste into your emails or documents.
+## 🎯 Use cases
 
-🚀 How to use it?
+- **Accessibility**: a pocket subtitler for face-to-face conversations. Hold out the phone, let the other person speak, read their words in large print.
+- **Noisy environments**: bar, workshop, street.
+- **Presentations & conferences**: project the app (or use landscape mode) to provide live subtitles.
+- **Note-taking & dictation**: dictate ideas and paste the text elsewhere.
 
-Zakadi is a 100% "Client-side" application (zero server). You can access and run it instantly with no installation required.
+## 🚀 Using it
 
-🌐 Web Access (Recommended)
-Simply click on the published web link to start using the app:
-👉 Open Zakadi Live on GitHub Pages (or your custom GitHub Pages URL)
-Note: Microphone access requires a secure connection (HTTPS), which is fully supported and automatically provided by GitHub Pages.
+Open the published address in **Chrome or Edge** (recommended; Safari and Chrome Android also provide speech recognition, Firefox does not). Microphone access requires HTTPS, which GitHub Pages provides.
 
-💻 Local Use
-If you prefer to run it locally on your machine:
-Download the index.html file from this repository.
-Open it in any modern web browser (Google Chrome or Microsoft Edge are highly recommended for the best voice recognition compatibility).
-Note: Some browsers restrict microphone access when running files locally (via file://). Using the hosted web version above is highly recommended.
+You can also open `index.html` locally, but some browsers refuse microphone access on `file://` pages, and the offline/installable features need HTTPS.
 
-☕ Support the project
+## 🔒 Privacy
 
-Do you enjoy Zakadi and want to support its continuous development?
-A button is integrated into the app's interface, or you can make a donation directly via PayPal: paypal.me/cynips
+Zakadi has no server of its own and stores nothing except your settings (text size, language, noise-filter choice) in the browser. **Speech recognition itself is provided by your browser**: in Chrome and Edge, the audio is sent to the browser vendor's speech service to be transcribed. Do not use Zakadi for confidential conversations unless you accept that.
 
+## 🛠️ Publishing (GitHub Pages)
 
-⚖️ Copyright and License
+The project is plain static files with no build step.
 
-Copyright (c) 2026 Jonathan Leclere. All rights reserved.
+1. In the repository: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)`**.
+2. The site is served at `https://<user>.github.io/<repository>/`.
+3. **Custom (sub)domain**: add a `CNAME` file at the repository root containing the host name (this project uses `zakadi.cynipsam.com`), create a `CNAME` DNS record pointing that host to `<user>.github.io`, then tick **Enforce HTTPS** in the Pages settings.
+4. When you publish a new version, change `CACHE_VERSION` in `sw.js` so that installed copies refresh their offline cache.
 
-This source code and the "Zakadi" application are the exclusive property of Jonathan Leclere.
-Access to and use of this application are permitted strictly for personal and non-commercial purposes.
+## 📁 Files
 
-Without the prior written consent of the author, it is strictly forbidden to:
+| File | Role |
+| --- | --- |
+| `index.html` | The whole application (markup, styles, script) |
+| `manifest.webmanifest` | Install metadata (name, colors, icons) |
+| `sw.js` | Service worker (offline cache) |
+| `icons/` | App icons generated from the logo |
+| `Licence.txt` | License |
 
-Copy, distribute, or republish all or any part of this source code.
+## ☕ Support the project
 
-Modify, alter, or create derivative works from this project.
+A button is integrated into the app, or donate directly via PayPal: [paypal.me/cynips](https://paypal.me/cynips)
 
-Exploit this application or its source code for commercial, lucrative, or advertising purposes.
+## ⚖️ Copyright and License
 
-For any specific use requests or partnerships, please contact the author: return43@hotmail.fr
+Copyright (c) 2026 Jonathan Leclere. All rights reserved. See `Licence.txt`.
+Use is permitted strictly for personal and non-commercial purposes. For any specific use request or partnership, contact the author: return43@hotmail.fr
